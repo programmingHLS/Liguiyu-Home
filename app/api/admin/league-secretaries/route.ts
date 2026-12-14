@@ -1,17 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/app/lib/db";
-import { isAdmin } from "@/app/lib/admin";
+import { requireAdmin } from "@/app/lib/admin";
 import { randomUUID } from "crypto";
 
 export const dynamic = "force-dynamic";
 
-const skipAuth = process.env.ADMIN_MODE === "true";
-
 // GET /api/admin/league-secretaries — list all secretaries
 export async function GET() {
-  if (!skipAuth && !(await isAdmin())) {
-    return NextResponse.json({ error: "无权限" }, { status: 403 });
-  }
+  const denied = await requireAdmin();
+  if (denied) return denied;
 
   const db = getDb();
   const secretaries = db
@@ -23,9 +20,8 @@ export async function GET() {
 
 // POST /api/admin/league-secretaries — add a secretary
 export async function POST(req: NextRequest) {
-  if (!skipAuth && !(await isAdmin())) {
-    return NextResponse.json({ error: "无权限" }, { status: 403 });
-  }
+  const denied = await requireAdmin();
+  if (denied) return denied;
 
   const { name, class_id } = await req.json();
   if (!name || !class_id) {
@@ -45,9 +41,8 @@ export async function POST(req: NextRequest) {
 
 // DELETE /api/admin/league-secretaries — delete a secretary
 export async function DELETE(req: NextRequest) {
-  if (!skipAuth && !(await isAdmin())) {
-    return NextResponse.json({ error: "无权限" }, { status: 403 });
-  }
+  const denied = await requireAdmin();
+  if (denied) return denied;
 
   const { id } = await req.json();
   if (!id) {

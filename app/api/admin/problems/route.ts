@@ -2,11 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/app/lib/db";
 import { randomUUID } from "crypto";
 import { regeneratePdfCache } from "../../problems/pdf-download/route";
+import { requireAdmin } from "@/app/lib/admin";
 
 export const dynamic = "force-dynamic";
 
 // GET /api/admin/problems?setId=xxx — 列出某习题集下的所有习题
 export async function GET(req: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { searchParams } = new URL(req.url);
     const setId = searchParams.get("setId");
@@ -22,6 +26,9 @@ export async function GET(req: NextRequest) {
 
 // POST /api/admin/problems — 创建习题
 export async function POST(req: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { set_id, type, question, answer, explanation } = await req.json();
     if (!set_id || !question || !answer)
@@ -44,6 +51,9 @@ export async function POST(req: NextRequest) {
 
 // PATCH /api/admin/problems — 更新习题
 export async function PATCH(req: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { id, type, question, answer, explanation, sort_order } = await req.json();
     if (!id) return NextResponse.json({ error: "缺少 id" }, { status: 400 });
@@ -64,6 +74,9 @@ export async function PATCH(req: NextRequest) {
 
 // DELETE /api/admin/problems — 删除习题
 export async function DELETE(req: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { id } = await req.json();
     if (!id) return NextResponse.json({ error: "缺少 id" }, { status: 400 });

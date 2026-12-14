@@ -2,6 +2,7 @@ import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { getDb, DbUser } from "./db";
+import { consumeRateLimit, resetRateLimit } from "./rate-limit";
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   trustHost: true,
@@ -21,6 +22,12 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         const email = (credentials.email as string).toLowerCase().trim();
         const password = credentials.password as string;
 
+        // 登录限流：同一邮箱 15 分钟内最多 10 次
+        const limit = consumeRateLimit(`login:${email}`, 10, 15 * 60);
+        if (!limit.allowed) {
+          throw new Error(`尝试次数过多，请 ${Math.ceil(limit.retryAfter / 60)} 分钟后再试`);
+        }
+
         const db = getDb();
         const user = db
           .prepare("SELECT * FROM users WHERE email = ?")
@@ -39,6 +46,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           throw new Error("密码错误");
         }
 
+        resetRateLimit(`login:${email}`);
+
         return {
           id: user.id,
           email: user.email,
@@ -53,15 +62,15 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   cookies: {
     sessionToken: {
       name: `next-auth.session-token`,
-      options: { httpOnly: true, sameSite: "lax", path: "/", secure: false },
+      options: { httpOnly: true, sameSite: "lax", path: "/", secure: process.env.NODE_ENV === "production" },
     },
     csrfToken: {
       name: `next-auth.csrf-token`,
-      options: { httpOnly: true, sameSite: "lax", path: "/", secure: false },
+      options: { httpOnly: true, sameSite: "lax", path: "/", secure: process.env.NODE_ENV === "production" },
     },
     callbackUrl: {
       name: `next-auth.callback-url`,
-      options: { httpOnly: true, sameSite: "lax", path: "/", secure: false },
+      options: { httpOnly: true, sameSite: "lax", path: "/", secure: process.env.NODE_ENV === "production" },
     },
   },
   callbacks: {

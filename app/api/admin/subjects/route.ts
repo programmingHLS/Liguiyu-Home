@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/app/lib/db";
 import { randomUUID } from "crypto";
+import { requireAdmin } from "@/app/lib/admin";
 
 export const dynamic = "force-dynamic";
 
 // GET /api/admin/subjects — 列出所有学科
 export async function GET() {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const db = getDb();
     const rows = db.prepare("SELECT * FROM subjects ORDER BY sort_order ASC, created_at DESC").all();
@@ -17,6 +21,9 @@ export async function GET() {
 
 // POST /api/admin/subjects — 创建学科
 export async function POST(req: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { name, slug, description } = await req.json();
     if (!name || !slug) return NextResponse.json({ error: "名称和 slug 不能为空" }, { status: 400 });
@@ -36,6 +43,9 @@ export async function POST(req: NextRequest) {
 
 // PATCH /api/admin/subjects — 更新学科
 export async function PATCH(req: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { id, name, slug, description, sort_order } = await req.json();
     if (!id) return NextResponse.json({ error: "缺少 id" }, { status: 400 });
@@ -54,6 +64,9 @@ export async function PATCH(req: NextRequest) {
 
 // DELETE /api/admin/subjects — 删除学科（级联删除习题集和习题）
 export async function DELETE(req: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { id } = await req.json();
     if (!id) return NextResponse.json({ error: "缺少 id" }, { status: 400 });

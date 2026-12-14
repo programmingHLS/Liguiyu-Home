@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
 import { getDb } from "@/app/lib/db";
+import { requireAdmin } from "@/app/lib/admin";
 
 const POSTS_DIR = path.join(process.cwd(), "data", "posts");
 
@@ -9,6 +10,9 @@ export const dynamic = "force-dynamic";
 
 // GET /api/admin/articles — 列出所有文章
 export async function GET() {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     if (!fs.existsSync(POSTS_DIR)) {
       return NextResponse.json({ articles: [] });
@@ -35,6 +39,9 @@ export async function GET() {
 
 // POST /api/admin/articles — 创建新文章
 export async function POST(req: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { slug, title, date, description, keywords, author, content } = await req.json();
 
@@ -76,11 +83,19 @@ export async function POST(req: NextRequest) {
 
 // DELETE /api/admin/articles — 删除文章
 export async function DELETE(req: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { slug } = await req.json();
 
     if (!slug) {
       return NextResponse.json({ error: "缺少 slug" }, { status: 400 });
+    }
+
+    // 防止路径穿越
+    if (typeof slug !== "string" || !/^[a-z0-9-]+$/.test(slug)) {
+      return NextResponse.json({ error: "slug 格式不正确" }, { status: 400 });
     }
 
     const jsonPath = path.join(POSTS_DIR, `${slug}.json`);

@@ -1,17 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/app/lib/db";
-import { isAdmin } from "@/app/lib/admin";
+import { requireAdmin } from "@/app/lib/admin";
 
 export const dynamic = "force-dynamic";
 
 // 管理实例（端口 3091）：Cloudflare Zero Trust 在外层处理认证，应用层无需鉴权
-const skipAuth = process.env.ADMIN_MODE === "true";
-
 // GET /api/admin/users — list all users
 export async function GET() {
-  if (!skipAuth && !(await isAdmin())) {
-    return NextResponse.json({ error: "无权限" }, { status: 403 });
-  }
+  const denied = await requireAdmin();
+  if (denied) return denied;
 
   const db = getDb();
   const users = db
@@ -25,9 +22,8 @@ export async function GET() {
 
 // DELETE /api/admin/users — delete a user
 export async function DELETE(req: NextRequest) {
-  if (!skipAuth && !(await isAdmin())) {
-    return NextResponse.json({ error: "无权限" }, { status: 403 });
-  }
+  const denied = await requireAdmin();
+  if (denied) return denied;
 
   const { id } = await req.json();
   if (!id) {
@@ -46,9 +42,8 @@ export async function DELETE(req: NextRequest) {
 
 // PATCH /api/admin/users — update user role or verify status
 export async function PATCH(req: NextRequest) {
-  if (!skipAuth && !(await isAdmin())) {
-    return NextResponse.json({ error: "无权限" }, { status: 403 });
-  }
+  const denied = await requireAdmin();
+  if (denied) return denied;
 
   const { id, role, email_verified } = await req.json();
   if (!id) {

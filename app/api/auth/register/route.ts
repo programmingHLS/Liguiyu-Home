@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { randomUUID } from "crypto";
 import { getDb } from "@/app/lib/db";
+import { consumeRateLimit, getClientIp } from "@/app/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,17 @@ export async function POST(req: NextRequest) {
     }
 
     const emailLower = email.toLowerCase().trim();
+
+    // 限流：同邮箱 15 分钟最多 10 次，同 IP 15 分钟最多 30 次（防止验证码爆破）
+    const emailLimit = consumeRateLimit(`register:email:${emailLower}`, 10, 15 * 60);
+    const ipLimit = consumeRateLimit(`register:ip:${getClientIp(req)}`, 30, 15 * 60);
+    const blocked = !emailLimit.allowed ? emailLimit : !ipLimit.allowed ? ipLimit : null;
+    if (blocked) {
+      return NextResponse.json(
+        { error: `请求过于频繁，请 ${Math.ceil(blocked.retryAfter / 60)} 分钟后再试` },
+        { status: 429, headers: { "Retry-After": String(blocked.retryAfter) } }
+      );
+    }
 
     if (password.length < 6) {
       return NextResponse.json({ error: "密码至少 6 位" }, { status: 400 });

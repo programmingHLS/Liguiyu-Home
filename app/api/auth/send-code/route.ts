@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomInt } from "crypto";
 import { getDb } from "@/app/lib/db";
+import { consumeRateLimit, getClientIp } from "@/app/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,17 @@ export async function POST(req: NextRequest) {
 
     const emailLower = email.toLowerCase().trim();
     const now = Math.floor(Date.now() / 1000);
+
+    // 限流：同邮箱 15 分钟最多 5 次，同 IP 15 分钟最多 20 次
+    const emailLimit = consumeRateLimit(`send-code:email:${emailLower}`, 5, 15 * 60);
+    const ipLimit = consumeRateLimit(`send-code:ip:${getClientIp(req)}`, 20, 15 * 60);
+    const blocked = !emailLimit.allowed ? emailLimit : !ipLimit.allowed ? ipLimit : null;
+    if (blocked) {
+      return NextResponse.json(
+        { error: `请求过于频繁，请 ${Math.ceil(blocked.retryAfter / 60)} 分钟后再试` },
+        { status: 429, headers: { "Retry-After": String(blocked.retryAfter) } }
+      );
+    }
     const code = generateCode();
     const expires = now + 600; // 10 minutes
 
